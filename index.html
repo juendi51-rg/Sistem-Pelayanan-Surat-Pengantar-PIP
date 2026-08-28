@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detektif Pemilah Sampah ARISTA</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #74b9ff, #dfe6e9);
+            color: #2d3436;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        .game-container {
+            width: 90%;
+            max-width: 600px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            padding: 20px;
+            text-align: center;
+            position: relative;
+        }
+
+        h1 {
+            color: #0984e3;
+            margin-bottom: 5px;
+            font-size: 1.8rem;
+        }
+
+        .subtitle {
+            font-size: 0.9rem;
+            color: #636e72;
+            margin-bottom: 15px;
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-around;
+            background: #f1f2f6;
+            padding: 10px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        .stat-item span {
+            color: #d63031;
+        }
+
+        /* Area Game / Drop Zone */
+        #game-area {
+            min-height: 180px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+            position: relative;
+            background: #f8f9fa;
+            border-radius: 12px;
+            border: 2px dashed #b2bec3;
+        }
+
+        .trash-item {
+            font-size: 4rem;
+            cursor: grab;
+            user-select: none;
+            transition: transform 0.2s;
+            animation: bounceIn 0.4s ease;
+        }
+
+        .trash-item:active {
+            cursor: grabbing;
+            transform: scale(1.1);
+        }
+
+        .bins-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .bin {
+            background: #dfe6e9;
+            border: 3px solid #b2bec3;
+            border-radius: 12px;
+            padding: 15px 5px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .bin:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .bin-icon {
+            font-size: 2.2rem;
+            margin-bottom: 5px;
+        }
+
+        .bin-title {
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        /* Warna Khas Tempat Sampah */
+        .bin-organik { border-color: #00b894; background: #55efc433; }
+        .bin-anorganik { border-color: #0984e3; background: #74b9ff33; }
+        .bin-B3 { border-color: #d63031; background: #ff767533; }
+
+        /* Layar Pesan / Kontrol */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 20px;
+            z-index: 10;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .btn {
+            background: #00b894;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,184,148,0.3);
+            transition: background 0.2s;
+        }
+
+        .btn:hover {
+            background: #00a885;
+        }
+
+        .feedback-popup {
+            position: absolute;
+            font-weight: bold;
+            font-size: 1.2rem;
+            padding: 5px 15px;
+            border-radius: 20px;
+            animation: fadeUp 0.8s forwards;
+            pointer-events: none;
+        }
+
+        .correct { color: #00b894; background: #55efc444; }
+        .wrong { color: #d63031; background: #ff767544; }
+
+        @keyframes fadeUp {
+            0% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-40px); }
+        }
+
+        @keyframes bounceIn {
+            0% { transform: scale(0); }
+            70% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <h1>🕵️‍♂️ Detektif Pemilah Sampah</h1>
+        <p class="subtitle">Pilih tempat sampah yang benar untuk barang di bawah ini!</p>
+
+        <div class="stats-bar">
+            <div class="stat-item">Skor: <span id="score" style="color: #0984e3;">0</span></div>
+            <div class="stat-item">Nyawa: <span id="lives">❤️❤️❤️</span></div>
+        </div>
+
+        <!-- Area Muncul Sampah -->
+        <div id="game-area">
+            <div id="trash-display" class="trash-item">🍌</div>
+            <div id="feedback-container"></div>
+        </div>
+
+        <!-- Tombol Pilihan Tempat Sampah -->
+        <div class="bins-container">
+            <div class="bin bin-organik" onclick="checkAnswer('organik')">
+                <div class="bin-icon">🍂</div>
+                <div class="bin-title">Organik</div>
+            </div>
+            <div class="bin bin-anorganik" onclick="checkAnswer('anorganik')">
+                <div class="bin-icon">🥤</div>
+                <div class="bin-title">Anorganik</div>
+            </div>
+            <div class="bin bin-B3" onclick="checkAnswer('b3')">
+                <div class="bin-icon">🔋</div>
+                <div class="bin-title">B3 (Berbahaya)</div>
+            </div>
+        </div>
+
+        <!-- Tampilan Layar Utama / Mulai -->
+        <div id="start-screen" class="screen">
+            <h1>Detektif Sampah</h1>
+            <p class="subtitle" style="max-width: 80%; margin-bottom: 20px;">Bantu bersihkan lingkungan dengan memilah sampah ke tempat yang tepat sebelum waktu atau nyawa habis!</p>
+            <button class="btn" onclick="startGame()">Mulai Bermain</button>
+        </div>
+
+        <!-- Tampilan Game Over -->
+        <div id="gameover-screen" class="screen hidden">
+            <h1>Game Over!</h1>
+            <p class="subtitle" style="margin: 10px 0;">Skor Akhir Kamu:</p>
+            <h2 id="final-score" style="color: #0984e3; margin-bottom: 20px; font-size: 2.5rem;">0</h2>
+            <button class="btn" onclick="startGame()">Main Lagi</button>
+        </div>
+    </div>
+
+    <script>
+        // Data Sampah dan Kategorinya
+        const trashData = [
+            { name: "Kulit Pisang", icon: "🍌", category: "organik" },
+            { name: "Sisa Nasi", icon: "🍚", category: "organik" },
+            { name: "Daun Kering", icon: "🍂", category: "organik" },
+            { name: "Apel Busuk", icon: "🍎", category: "organik" },
+            { name: "Tulang Ikan", icon: "🐟", category: "organik" },
+            
+            { name: "Botol Plastik", icon: "🍼", category: "anorganik" },
+            { name: "Kaleng Soda", icon: "🥫", category: "anorganik" },
+            { name: "Kardus Bekas", icon: "📦", category: "anorganik" },
+            { name: "Kantong Plastik", icon: "🛍️", category: "anorganik" },
+            { name: "Kaca Pecah", icon: "🍶", category: "anorganik" },
+            
+            { name: "Baterai Bekas", icon: "🔋", category: "b3" },
+            { name: "Lampu Neon", icon: "💡", category: "b3" },
+            { name: "Kaleng Semprot", icon: "🎨", category: "b3" },
+            { name: "Termometer", icon: "🌡️", category: "b3" }
+        ];
+
+        let score = 0;
+        let lives = 3;
+        let currentTrash = {};
+        let gameActive = false;
+
+        const scoreEl = document.getElementById("score");
+        const livesEl = document.getElementById("lives");
+        const trashDisplay = document.getElementById("trash-display");
+        const startScreen = document.getElementById("start-screen");
+        const gameoverScreen = document.getElementById("gameover-screen");
+        const finalScoreEl = document.getElementById("final-score");
+        const gameArea = document.getElementById("game-area");
+
+        function startGame() {
+            score = 0;
+            lives = 3;
+            gameActive = true;
+            scoreEl.textContent = score;
+            updateLivesDisplay();
+            
+            startScreen.classList.add("hidden");
+            gameoverScreen.classList.add("hidden");
+            
+            nextTrash();
+        }
+
+        function nextTrash() {
+            if (!gameActive) return;
+            // Pilih sampah secara acak
+            const randomIndex = Math.floor(Math.random() * trashData.length);
+            currentTrash = trashData[randomIndex];
+            
+            // Tampilkan ikon dan set atribut title
+            trashDisplay.textContent = currentTrash.icon;
+            trashDisplay.title = currentTrash.name;
+        }
+
+        function checkAnswer(selectedCategory) {
+            if (!gameActive) return;
+
+            const isCorrect = selectedCategory === currentTrash.category;
+            showFeedback(isCorrect);
+
+            if (isCorrect) {
+                score += 10;
+                scoreEl.textContent = score;
+            } else {
+                lives--;
+                updateLivesDisplay();
+                if (lives <= 0) {
+                    endGame();
+                    return;
+                }
+            }
+
+            nextTrash();
+        }
+
+        function updateLivesDisplay() {
+            livesEl.textContent = "❤️".repeat(lives);
+        }
+
+        function showFeedback(isCorrect) {
+            const popup = document.createElement("div");
+            popup.className = `feedback-popup ${isCorrect ? 'correct' : 'wrong'}`;
+            popup.textContent = isCorrect ? "+10 Benar!" : "Salah! ❌";
+            gameArea.appendChild(popup);
+
+            setTimeout(() => {
+                popup.remove();
+            }, 800);
+        }
+
+        function endGame() {
+            gameActive = false;
+            finalScoreEl.textContent = score;
+            gameoverScreen.classList.remove("hidden");
+        }
+    </script>
+</body>
+</html>
